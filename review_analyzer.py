@@ -614,3 +614,219 @@ playtime_representative_df.to_csv(
 )
 
 print("\n플레이 시간 기반 리뷰 특성 분석 완료")
+
+
+
+
+Path("data/results").mkdir(parents=True, exist_ok=True)
+
+likes_labels = [
+    "반응 없는 리뷰",
+    "일반 공감 리뷰",
+    "높은 공감 리뷰"
+]
+
+df["likes_group"] = pd.cut(
+    df["likes"],
+    bins=[0, 1, 5, float("inf")],
+    labels=likes_labels,
+    right=False,
+    include_lowest=True
+)
+
+
+
+likes_group_summary = []
+
+for label in likes_labels:
+    group = df[df["likes_group"] == label]
+
+    if group.empty:
+        continue
+
+    likes_group_summary.append({
+        "likes_group": label,
+        "review_count": len(group),
+        "review_ratio(%)": round(
+            len(group) / len(df) * 100, 2
+        ),
+        "recommend_count": int(
+            (group["recommend"] == 1).sum()
+        ),
+        "negative_count": int(
+            (group["recommend"] == 0).sum()
+        ),
+        "recommend_ratio(%)": round(
+            group["recommend"].mean() * 100, 2
+        ),
+        "likes_mean": round(
+            group["likes"].mean(), 2
+        ),
+        "likes_max": group["likes"].max(),
+        "funny_mean": round(
+            group["funny"].mean(), 2
+        ),
+        "playtime_mean": round(
+            group["playtime_hours"].mean(), 2
+        ),
+        "playtime_median": round(
+            group["playtime_hours"].median(), 2
+        ),
+        "review_length_mean": round(
+            group["review_length"].mean(), 2
+        ),
+        "review_length_median": round(
+            group["review_length"].median(), 2
+        )
+    })
+
+likes_group_summary_df = pd.DataFrame(
+    likes_group_summary
+)
+
+
+
+likes_correlation = df[
+    [
+        "likes",
+        "funny",
+        "playtime_hours",
+        "review_length",
+        "recommend"
+    ]
+].corr(method="pearson")["likes"].round(4)
+
+likes_correlation_df = (
+    likes_correlation
+    .drop("likes")
+    .rename("correlation")
+    .reset_index()
+    .rename(columns={"index": "variable"})
+)
+
+
+
+
+likes_keyword_results = []
+
+for label in likes_labels:
+    group = df[df["likes_group"] == label]
+
+    if group.empty:
+        continue
+
+    group_keywords = analyze_group_keywords(
+        group, label
+    )
+
+    group_keywords.insert(
+        0, "likes_group", label
+    )
+
+    likes_keyword_results.append(group_keywords)
+
+likes_keywords_df = pd.concat(
+    likes_keyword_results,
+    ignore_index=True
+) if likes_keyword_results else pd.DataFrame(
+    columns=[
+        "likes_group",
+        "keyword",
+        "frequency",
+        "document_count",
+        "document_ratio(%)"
+    ]
+)
+
+
+
+liked_reviews = df[df["likes"] >= 1]
+unliked_reviews = df[df["likes"] == 0]
+
+liked_keywords = analyze_group_keywords(
+    liked_reviews, "공감"
+)
+
+unliked_keywords = analyze_group_keywords(
+    unliked_reviews, "좋아요 없음"
+)
+
+likes_keyword_comparison = pd.merge(
+    liked_keywords,
+    unliked_keywords,
+    on="keyword",
+    how="outer",
+    suffixes=("_liked", "_unliked")
+).fillna(0)
+
+likes_keyword_comparison["ratio_difference"] = (
+    likes_keyword_comparison["document_ratio(%)_liked"]
+    - likes_keyword_comparison["document_ratio(%)_unliked"]
+).round(2)
+
+likes_keyword_comparison = (
+    likes_keyword_comparison.sort_values(
+        by=[
+            "ratio_difference",
+            "document_count_liked"
+        ],
+        ascending=False
+    )
+)
+
+
+
+likes_representative_df = (
+    df[df["likes"] >= 1]
+    .sort_values(
+        by=["likes", "review_length"],
+        ascending=[False, False]
+    )
+    .head(10)
+    [
+        [
+            "id",
+            "likes_group",
+            "review",
+            "recommend",
+            "likes",
+            "funny",
+            "playtime_hours",
+            "review_length",
+            "created_at"
+        ]
+    ]
+)
+
+
+likes_group_summary_df.to_csv(
+    "data/results/likes_group_summary.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+likes_correlation_df.to_csv(
+    "data/results/likes_correlation.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+likes_keywords_df.to_csv(
+    "data/results/likes_group_keywords.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+likes_keyword_comparison.to_csv(
+    "data/results/likes_keyword_comparison.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+likes_representative_df.to_csv(
+    "data/results/likes_representative_reviews.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+print("\n좋아요 수 기반 공감 리뷰 분석 완료")

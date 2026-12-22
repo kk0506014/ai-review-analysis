@@ -1,0 +1,4 @@
+﻿likes_group,review_count,review_ratio(%),recommend_count,negative_count,recommend_ratio(%),likes_mean,likes_max,funny_mean,playtime_mean,playtime_median,review_length_mean,review_length_median
+반응 없는 리뷰,175,86.21,172,3,98.29,0.0,0,0.06,195.86,110.4,62.22,35.0
+일반 공감 리뷰,20,9.85,17,3,85.0,1.35,4,0.45,195.74,108.35,186.15,37.0
+높은 공감 리뷰,8,3.94,8,0,100.0,11.25,31,2.38,525.44,213.2,169.0,96.5
