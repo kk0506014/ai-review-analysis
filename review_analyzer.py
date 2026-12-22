@@ -830,3 +830,226 @@ likes_representative_df.to_csv(
 )
 
 print("\n좋아요 수 기반 공감 리뷰 분석 완료")
+
+
+
+Path("data/results").mkdir(parents=True, exist_ok=True)
+
+
+negative_factor_reviews = df[
+    df["recommend"] == 0
+].copy()
+
+
+
+negative_factor_rules = {
+    "초기 진입장벽": [
+        "튜토리얼", "초보자", "가이드",
+        "설명 부족", "어렵"
+    ],
+    "반복성 및 콘텐츠": [
+        "반복", "노동", "질리",
+        "목표", "뭘 해야", "할게 없"
+    ],
+    "사운드 및 기술적 문제": [
+        "브금", "배경음악", "끊기",
+        "버그", "오류", "렉", "튕김"
+    ],
+    "게임 시스템 및 편의성": [
+        "히트박스", "통발", "조작",
+        "불편", "쓰레기 잡힘", "사라짐"
+    ],
+    "경제 및 밸런스": [
+        "돈", "수익", "밸런스",
+        "난이도", "안 벌림"
+    ],
+    "캐릭터 및 상호작용": [
+        "npc", "주민", "대화",
+        "싸가지"
+    ],
+    "개인 취향 및 흥미": [
+        "취향", "흥미", "맞지",
+        "재미없", "지루"
+    ]
+}
+
+
+
+negative_factor_results = []
+
+for _, row in negative_factor_reviews.iterrows():
+
+    review_text = str(row["review"]).lower()
+    matched_factors = []
+
+    for factor, keywords in negative_factor_rules.items():
+
+        matched_keywords = [
+            keyword for keyword in keywords
+            if keyword.lower() in review_text
+        ]
+
+        if matched_keywords:
+
+            matched_factors.append(factor)
+
+            negative_factor_results.append({
+                "id": row["id"],
+                "factor": factor,
+                "matched_keywords": ", ".join(
+                    matched_keywords
+                ),
+                "review": row["review"],
+                "likes": row["likes"],
+                "funny": row["funny"],
+                "playtime_hours": row["playtime_hours"],
+                "review_length": row["review_length"]
+            })
+
+
+    if not matched_factors:
+
+        negative_factor_results.append({
+            "id": row["id"],
+            "factor": "기타",
+            "matched_keywords": "",
+            "review": row["review"],
+            "likes": row["likes"],
+            "funny": row["funny"],
+            "playtime_hours": row["playtime_hours"],
+            "review_length": row["review_length"]
+        })
+
+negative_factor_df = pd.DataFrame(
+    negative_factor_results,
+    columns=[
+        "id",
+        "factor",
+        "matched_keywords",
+        "review",
+        "likes",
+        "funny",
+        "playtime_hours",
+        "review_length"
+    ]
+)
+
+
+
+negative_factor_summary = []
+
+negative_total = len(negative_factor_reviews)
+
+for factor in list(negative_factor_rules.keys()) + ["기타"]:
+
+    group = negative_factor_df[
+        negative_factor_df["factor"] == factor
+    ]
+
+    review_count = group["id"].nunique()
+
+    negative_factor_summary.append({
+        "factor": factor,
+        "review_count": review_count,
+        "document_ratio(%)": round(
+            review_count / negative_total * 100, 2
+        ) if negative_total else 0,
+        "likes_sum": int(group["likes"].sum()),
+        "likes_mean": round(
+            group["likes"].mean(), 2
+        ) if review_count else 0,
+        "playtime_mean": round(
+            group["playtime_hours"].mean(), 2
+        ) if review_count else 0,
+        "review_length_mean": round(
+            group["review_length"].mean(), 2
+        ) if review_count else 0
+    })
+
+negative_factor_summary_df = pd.DataFrame(
+    negative_factor_summary
+).sort_values(
+    by=["review_count", "likes_sum"],
+    ascending=[False, False]
+)
+
+
+
+improvement_rules = {
+    "초기 진입장벽":
+        "초보자 튜토리얼 및 게임 진행 안내 강화",
+
+    "반복성 및 콘텐츠":
+        "반복 플레이 완화 및 콘텐츠 다양성 확대",
+
+    "사운드 및 기술적 문제":
+        "사운드 재생 안정성 및 기술적 오류 점검",
+
+    "게임 시스템 및 편의성":
+        "게임 조작 및 시스템 편의성 개선",
+
+    "경제 및 밸런스":
+        "게임 내 경제 구조 및 난이도 적정성 검토",
+
+    "캐릭터 및 상호작용":
+        "NPC 반응 및 캐릭터 상호작용 개선",
+
+    "개인 취향 및 흥미":
+        "게임 특성 및 콘텐츠 정보 제공 강화",
+
+    "기타":
+        "리뷰 원문 확인 및 추가 원인 분석"
+}
+
+
+
+negative_improvement_df = (
+    negative_factor_summary_df[
+        negative_factor_summary_df["review_count"] > 0
+    ].copy()
+)
+
+negative_improvement_df["improvement"] = (
+    negative_improvement_df["factor"]
+    .map(improvement_rules)
+)
+
+
+
+negative_factor_representative_df = (
+    negative_factor_df
+    .sort_values(
+        by=["likes", "review_length"],
+        ascending=[False, False]
+    )
+    .groupby("factor", sort=False)
+    .head(3)
+    .reset_index(drop=True)
+)
+
+
+negative_factor_df.to_csv(
+    "data/results/negative_review_factors.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+negative_factor_summary_df.to_csv(
+    "data/results/negative_factor_summary.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+negative_improvement_df.to_csv(
+    "data/results/negative_improvement.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+negative_factor_representative_df.to_csv(
+    "data/results/negative_factor_representative_reviews.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+print("\n부정 리뷰 핵심 요인 분석 완료")
